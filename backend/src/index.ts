@@ -1,18 +1,28 @@
 import {
   Address,
   BYTES_PER_DOC_OCCURRENCE,
+  DocAnalysis,
   DocOccurrenceList,
-  DocTermOccurences,
   PagedIndexReaderDriver,
   Term,
   TermDocOccurrences,
 } from "./types.ts";
 import { PagedIndexWriterFileDriver } from "./diskStorageDriver.ts";
 
-// Read and write indexes.
+/** Read and write indexes.
+ *
+ * Index file is a stream of u32 words, split across pages.
+ *
+ * end_of_occurrences = 0x00000000
+ * end_of_file = 0xFFFFFFFF, 0xFFFFFFFF
+ * index_file = end_of_occurrences, { term_entry }, end_of_file
+ * term = u32, u32
+ * doc_occurrence = u8, u24
+ * term_entry = term, { doc_occurrence }, end_of_occurrences
+ */
 
 export function generateTermDocIndex(
-  docTermOccurrences: DocTermOccurences,
+  docTermOccurrences: DocAnalysis,
 ): TermDocOccurrences {
   // map of term to doc and position
   const result = new Map<bigint, Array<[number, number]>>();
@@ -65,9 +75,6 @@ export class PagedIndexWriter {
   // Page size in words.
   pageSize: Address;
 
-  // uint32 current offset in the whole address space.
-  // currentOffset: Address = 0;
-
   currentPageNumber: number = 0;
 
   currentOffsetInPage: Address = 0;
@@ -77,6 +84,8 @@ export class PagedIndexWriter {
   // Table mapping the first term found in each page.
   // Becaues the terms are sorted, this forms a skiplist.
   pageTable = new Map<number, Term>();
+
+  // Mapping of
 
   termWrittenInPage = false;
 
@@ -174,6 +183,7 @@ export class PagedIndexWriter {
     }
 
     // Write terminating null to mark end of the sequence.
+    // Also serves as an 'expect term' marker.
     await this.writeWord(0x00000000);
   }
 
@@ -273,6 +283,15 @@ export class PagedIndexReader {
     this.currentPage = await this.fetchPage(this.currentPageId);
   }
 
+  async jumpPage(pageId: number) {
+    this.currentAddress = pageId * this.pageSize;
+    this.currentPageId = pageId;
+    this.currentAddressInPage = 0;
+    this.currentPage = await this.fetchPage(this.currentPageId);
+
+    this.findNextTerm();
+  }
+
   async readU32() {
     if (!this.currentPage) {
       throw "No Page";
@@ -300,7 +319,7 @@ export class PagedIndexReader {
   async findNextTerm() {
     while (true) {
       const value = await this.readU32();
-      if (value == 0x00000000) {
+      if (value == 0xFFFFFFFF) {
         return true;
       }
     }
@@ -337,14 +356,12 @@ export class PagedIndexReader {
     void,
     unknown
   > {
+    console.log("SCAN");
+
     try {
       while (this.currentPage != null) {
-        // We jumped mid-page, so fast-forward to the first term in the page.
-        await this.findNextTerm();
-
         const term = await this.readTerm();
 
-        // console.log("GOT TERM", term);
         if (term == 0xFFFFFFFFFFFFFFFFn) {
           console.log("End");
           break;
@@ -356,13 +373,13 @@ export class PagedIndexReader {
         }
       }
     } catch (e) {
-      console.error("EE", e);
+      console.error("Error scanning", e);
     }
   }
 
   async fetchTermEntries(term: Term) {
     const pageId = await this.pageIdForTerm(term);
-
+    console.log("PAGE ", pageId, "FOR TERM", term);
     if (!pageId) {
       // Term not found in index.
       return null;

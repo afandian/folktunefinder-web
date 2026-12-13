@@ -133,7 +133,6 @@ export class TuneDoc {
 }
 
 function generateMelodyIntervals(melodyPitches: Array<number>) {
-  console.log("MP", melodyPitches, melodyPitches.length);
   const result = new Array<number>(melodyPitches.length - 1);
   if (melodyPitches.length < 2) {
     return result;

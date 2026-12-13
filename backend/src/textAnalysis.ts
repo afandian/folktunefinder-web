@@ -1,5 +1,5 @@
 import { iterateDocCollection } from "./fileTuneDocDb.ts";
-import { DocTermOccurences } from "./types.ts";
+import { DocAnalysis } from "./types.ts";
 
 // Analyze text to produce search terms.
 
@@ -94,5 +94,5 @@ export async function generateTextIndex(docsPath: string) {
 
   console.log("Read total", count, "docs.");
 
-  return new DocTermOccurences("titleText", docOccurrences);
+  return new DocAnalysis("titleText", docOccurrences);
 }

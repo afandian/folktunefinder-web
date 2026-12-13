@@ -2,7 +2,7 @@
 
 import { PagedIndexReaderDriver } from "./types.ts";
 
-// Driver for storage and retrieval from local storage.
+// Driver for storage and retrieval from web server.
 
 export class PagedIndexReaderHttpDriver implements PagedIndexReaderDriver {
   public totalRequests: number = 0;

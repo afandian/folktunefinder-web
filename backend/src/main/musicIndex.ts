@@ -1,5 +1,5 @@
 import { iterateDocCollection } from "../fileTuneDocDb.ts";
-import { DocTermOccurences, DocTermOccurrences } from "../types.ts";
+import { DocAnalysis, DocTermOccurrences } from "../types.ts";
 import { extractMelodyTerms } from "../melodyAnalysis.ts";
 
 export async function generateMelodyIndex(docsPath: string) {
@@ -21,7 +21,7 @@ export async function generateMelodyIndex(docsPath: string) {
 
   console.log("Read total", count, "docs.");
 
-  return new DocTermOccurences("melodyIndex", docOccurrences);
+  return new DocAnalysis("melodyIndex", docOccurrences);
 }
 
 export async function generateMelodyIncipitDocTermOccurrences(
@@ -51,5 +51,5 @@ export async function generateMelodyIncipitDocTermOccurrences(
 
   console.log("Read total", count, "docs.");
 
-  return new DocTermOccurences("melodyIncipitIndex", docOccurrences);
+  return new DocAnalysis("melodyIncipitIndex", docOccurrences);
 }

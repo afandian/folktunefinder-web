@@ -12,14 +12,12 @@ export type DocOccurrenceList = Array<[DocId, Position]>;
 
 export type TermDocOccurrences = Map<Term, Array<[DocId, Position]>>;
 
-// TODO COMBINE
 export type DocTermOccurrences = Map<DocId, Array<[Term, Position]>>;
 
-export class DocTermOccurences {
+export class DocAnalysis {
   constructor(
     public indexTypeName: string,
-    // Doc ID => [term, position in doc]
-    public docTermOccurrence: Map<number, Array<[bigint, number]>>,
+    public docTermOccurrence: Map<DocId, Array<[Term, Position]>>,
   ) {}
 }
 

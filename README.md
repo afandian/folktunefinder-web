@@ -31,30 +31,42 @@ Build indexes
 Read and analyze all TuneDocs and produce index files.
 
 ```
-deno  --v8-flags=--max-old-space-size=8000 --allow-read  --allow-write src/main/index.ts --dbPath=/home/joe/sc/ftfdb
+deno  --v8-flags=--max-old-space-size=8000 --allow-read  --allow-write backend/src/main/index.ts --dbPath=/home/joe/sc/ftfdb
 ```
 
 Search at command line
 
 title
 ```
-deno --allow-read  --allow-write src/main/search.ts --dbPath=/home/joe/sc/ftfdb --titleSearch="butterfly"
+deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --titleSearch="butterfly"
 ```
 
 melody
 ```
-deno --allow-read  --allow-write src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,60,67,60,60,62,63,63,62,63,65"
+deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,60,67,60,60,62,63,63,62,63,65"
 ```
 
 ```
-deno --allow-read  --allow-write src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,63,60,62,67,60,63,60,62,60,58"
+deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,63,60,62,67,60,63,60,62,60,58"
 ```
 
 
 Build frontend
 ```
-(cd frontend && npm run build)
+cd frontend-deno
+./build.sh
 ```
+
+This will build the front-end and then copy it to the db directory.
+
+To browse:
+
+```
+cd ../ftfdb
+./serve.py
+```
+
+Visit http://127.0.0.1:8000/
 
 ## Data structures
 

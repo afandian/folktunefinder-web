@@ -21,8 +21,7 @@ async function run() {
 
   const search = new SearchService(
     searchDriver,
-    //["melody", "title", "melodyIncipit"],
-    ["title"],
+    ["melody", "title", "melodyIncipit"],
     32768,
   );
 

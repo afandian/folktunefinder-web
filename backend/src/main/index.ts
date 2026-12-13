@@ -47,7 +47,6 @@ async function run() {
     const textIndex = generateTermDocIndex(
       textDocTermOccurrences,
     );
-    console.log("DANCE", textIndex.get(27321413860n));
     console.log("Output textIndex pages...");
     const textWriter = new PagedIndexWriter(32768, driver, "title");
     await textWriter.write(textIndex);
