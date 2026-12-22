@@ -2,11 +2,14 @@ import { iterateDocCollection } from "../fileTuneDocDb.ts";
 import { DocAnalysis, DocTermOccurrences } from "../types.ts";
 import { extractMelodyTerms } from "../melodyAnalysis.ts";
 
-export async function generateMelodyIndex(docsPath: string) {
+export async function generateMelodyIndex(docsPath: string, limit: number | null): Promise<DocAnalysis> {
   const docOccurrences = new Map<number, Array<[bigint, number]>>();
 
   let count = 0;
   for await (const [_, tuneDoc] of iterateDocCollection(docsPath)) {
+    if (limit && count > limit) {
+      break;
+    }
     if (tuneDoc.derivedMusic?.melodyPitches) {
       docOccurrences.set(
         tuneDoc.id,
