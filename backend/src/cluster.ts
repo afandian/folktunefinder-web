@@ -1,4 +1,4 @@
-import { DocAnalysis, DocId, TermDocOccurrences, Term , Position} from "./types.ts";
+import { DocAnalysis, DocId, TermDocPositionOccurrences, Term , Position, TermDocCountOccurrences} from "./types.ts";
 
 export type DocCluster = Map<[DocId, DocId], number>;
 
@@ -163,18 +163,9 @@ export function generateClusters(
   const clusters = new CorpusClusters(maxId);
 
   // Prepopulate counts as they're frequently used.
-  const counts = new Uint16Array(maxId+1);
-  for (let docId = 0; docId <= maxId; docId++) {
-    const aTerms = docTerms[docId];
-    if (!aTerms) {
-      continue;
-    }
-    let count = 0;
-    for (const [_, termCount] of aTerms) {
-      count += termCount;
-    }
-    counts[docId] = count;
-  }
+  const counts = documentTermCounts(docAnalysis, maxId);
+
+
 
   for (let docAId = 0 ; docAId <= maxId; docAId++) {
     if (docAId % 1000 == 0) {
@@ -226,37 +217,108 @@ export function generateClusters(
   return clusters;
 }
 
-/// Consolidates the analysis by merging clusters into a single DocAnalysis.
-/// This leaves only entries for the primary doc Ids.
-// export function consolidateAnalysis(docAnalysis: DocAnalysis, clusters: CorpusClusters) {
-//
-//   const docOccurrences = new Map<DocId, Set<[Term, Position]>>();
-//   for (let docId = 0; docId <= clusters.maxId; docId++) {
-//     const primaryDocId = clusters.entries[docId];
-//
-//     let occurrences = docOccurrences.get(primaryDocId);
-//     if (occurrences == null) {
-//       occurrences = new Set<[Term, Position]>();
-//       docOccurrences.set(primaryDocId, occurrences);
-//     }
-//
-//     for (const [term, position] of docAnalysis.docTermOccurrence.get(docId) || []) {
-//       occurrences.add([term, position]);
-//     }
-//   }
-//
-//   const consolidatedDocAnalysis = new DocAnalysis(docAnalysis.indexTypeName, new Map<DocId, Array<[Term, Position]>>())
-//   for (const [primaryDocId, occurrences] of docOccurrences) {
-//     consolidatedDocAnalysis.docTermOccurrence.set(primaryDocId, Array.from(occurrences));
-//   }
-//
-//   return consolidatedDocAnalysis;
-// }
+// Generate count of terms per document.
+function documentTermCounts(docAnalysis: DocAnalysis, maxId: number): Uint16Array {
+const counts = new Uint16Array(maxId+1);
+for (let docId = 0; docId <= maxId; docId++) {
+  const aTerms = docAnalysis.docTermOccurrence.get(docId);
+   if (!aTerms) {
+    continue;
+  }
+  let count = 0;
+  for (const [_term, _position] of aTerms) {
+    count ++;
+  }
+  counts[docId] = count;
+}
+return counts;
+}
+
+
+
+// Using the terms in the DocAnalysis, produce a clustering of document ids
+// based on term occurrence similarity.
+export function generateClustersByIndex(
+  index: TermDocCountOccurrences,
+  docAnalysis: DocAnalysis,
+): CorpusClusters {
+
+
+  console.log("Extract similarities")
+
+  const maxId = getMaxId(docAnalysis);
+
+  const threshold = 0.75
+
+  console.log("Generate similarities, maxId", maxId)
+
+  const clusters = new CorpusClusters(maxId);
+
+  // Prepopulate count of term per document, as they're frequently used.
+  const counts = documentTermCounts(docAnalysis, maxId);
+
+  // Reusable results for the current tune's common term count.
+  const results = new Uint16Array(maxId+1);
+
+  // Reusable count of each distinct term in the current tune.
+  const aTermCounts = new Map<Term, number>();
+
+  // For each extant doc ID, initialise it in its own group.
+  for (const docId of docAnalysis.docTermOccurrence.keys()) {
+    clusters.init(docId);
+  }
+
+  for (let docAId = 0 ; docAId <= maxId; docAId++) {
+
+    if (docAId % 1000 == 0) {
+      console.log("Cluster doc id", docAId, "...")
+    }
+    const aTerms = docAnalysis.docTermOccurrence.get(docAId);
+    if (!aTerms) {
+      continue
+    };
+
+    // Catch divide by zero, but also filter out low quality tunes.
+    if (counts[docAId] < 5) {
+      continue;
+    }
+
+    // Counts per term for this document.
+    aTermCounts.clear();
+    for (const [term, _position] of aTerms) {
+      aTermCounts.set(term, (aTermCounts.get(term) || 0) + 1);
+    }
+
+    // Count the intersections.
+    results.fill(0);
+    for (const [term, aCount] of aTermCounts) {
+
+      // Only record the one occurrence.
+      for (const [otherDocId, bCount] of index.get(term) || []) {
+        results[otherDocId] +=  Math.min(aCount, bCount);
+      }
+    }
+
+    for (let docBId = 0 ; docBId <= maxId; docBId++) {
+      if (counts[docBId] > 0) {
+        const similarity = results[docBId] / ((counts[docAId] + counts[docBId]) / 2);
+        if (similarity > threshold) {
+          clusters.add(docAId, docBId);
+          //console.log("Similarity between", docAId, "and", docBId, ":", similarity)
+        }
+      }
+    }
+  }
+
+  return clusters;
+}
+
+
 
 /// Consolidates the analysis by merging clusters into a single DocAnalysis.
 /// Clustered docs are folded into their group's primary doc ID.
 /// Unclustered docs are kept under their own ID.
-export function consolidateAnalysis(docAnalysis: DocAnalysis, clusters: CorpusClusters) {
+export function generateClustersByAnalysis(docAnalysis: DocAnalysis, clusters: CorpusClusters) {
 
   const docOccurrences = new Map<DocId, Set<[Term, Position]>>();
   for (const [docId, termPositions] of docAnalysis.docTermOccurrence) {

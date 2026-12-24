@@ -1,14 +1,14 @@
 import { getDocsPath } from "../fileTuneDocDb.ts";
 import { parseArgs } from "jsr:@std/cli/parse-args";
 import { extractTextTerms, generateTextIndex } from "../textAnalysis.ts";
-import { generateTermDocIndex, PagedIndexWriter } from "../index.ts";
+import { generateTermDocCountIndex, generateTermDocPositionIndex, PagedIndexWriter } from "../index.ts";
 import {
   generateMelodyIncipitDocTermOccurrences,
   generateMelodyIndex,
 } from "./musicIndex.ts";
 import v8 from "node:v8";
 import { PagedIndexWriterFileDriver } from "../diskStorageDriver.ts";
-import { consolidateAnalysis, generateClusters } from "../cluster.ts";
+  import { generateClustersByAnalysis, generateClustersByIndex } from "../cluster.ts";
 function getConfig() {
   const args = parseArgs(Deno.args);
   if (!args.dbPath) {
@@ -29,16 +29,22 @@ async function run() {
 
   console.log("Generate melody analysis...")
   const melodyAnalysis = await generateMelodyIndex(docsPath, LIMIT);
+  console.log("TOTAL", melodyAnalysis.docTermOccurrence.size)
+
+  const fullMelodyCountIndex = generateTermDocCountIndex(
+    melodyAnalysis,
+  );
 
   console.log("Generate clusters...")
-  const clusters = generateClusters(melodyAnalysis);
+
+  const clusters = generateClustersByIndex(fullMelodyCountIndex, melodyAnalysis);
+
 
   // Count groups.
   // Number of clusters.
   let numClusters = 0;
   // Total number of docs
   let numDocs = 0;
-  console.log("CLUSTERS", clusters.entries)
   for (let i = 0; i <= clusters.entries.length; i++) {
     if (clusters.entries[i] != 0) {
       numDocs ++;
@@ -47,15 +53,16 @@ async function run() {
       numClusters++;
     }
   }
+  console.log("clusters.entries.length", clusters.entries.length)
   const corpusSize = melodyAnalysis.docTermOccurrence.size;
-  console.log("Cluster has ", numDocs, " docs from ", corpusSize, "tunes, ratio of ", numDocs / corpusSize);
+  console.log("Cluster has ", numDocs, " clustered docs from ", corpusSize, "tunes, ratio of ", numDocs / corpusSize);
   console.log("Cluster has ", numClusters, " clusters from ", corpusSize, "tunes, ratio of ", numClusters / corpusSize);
 
   console.log("Consolidate Analysis by clusters...")
-  const consolidatedAnalysis = consolidateAnalysis(melodyAnalysis, clusters);
+  const consolidatedAnalysis = generateClustersByAnalysis(melodyAnalysis, clusters);
 
   console.log("Generate melody index...")
-  const consolidatedMelodyIndex = generateTermDocIndex(
+  const consolidatedMelodyIndex = generateTermDocPositionIndex(
     consolidatedAnalysis,
   );
 
@@ -68,7 +75,7 @@ async function run() {
     console.log("Load and generate text index...");
     const textDocTermOccurrences = await generateTextIndex(docsPath);
     console.log("Generate inverted index...");
-    const textIndex = generateTermDocIndex(
+    const textIndex = generateTermDocPositionIndex(
       textDocTermOccurrences,
     );
     console.log("Output textIndex pages...");
@@ -80,7 +87,7 @@ async function run() {
     console.log("Load and generate melody incipit index...");
     const melodyIncipitDocTermOccurrences =
       await generateMelodyIncipitDocTermOccurrences(docsPath);
-    const melodyIncipitIndex = generateTermDocIndex(
+    const melodyIncipitIndex = generateTermDocPositionIndex(
       melodyIncipitDocTermOccurrences,
     );
     console.log("Output melodyIndex pages...");

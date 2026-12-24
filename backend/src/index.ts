@@ -2,10 +2,12 @@ import {
   Address,
   BYTES_PER_DOC_OCCURRENCE,
   DocAnalysis,
+  DocId,
   DocOccurrenceList,
   PagedIndexReaderDriver,
   Term,
-  TermDocOccurrences,
+  TermDocCountOccurrences,
+  TermDocPositionOccurrences,
 } from "./types.ts";
 import { PagedIndexWriterFileDriver } from "./diskStorageDriver.ts";
 
@@ -21,9 +23,9 @@ import { PagedIndexWriterFileDriver } from "./diskStorageDriver.ts";
  * term_entry = term, { doc_occurrence }, end_of_occurrences
  */
 
-export function generateTermDocIndex(
+export function generateTermDocPositionIndex(
   docTermOccurrences: DocAnalysis,
-): TermDocOccurrences {
+): TermDocPositionOccurrences {
   // map of term to doc and position
   const result = new Map<bigint, Array<[number, number]>>();
   for (const [docId, termPositions] of docTermOccurrences.docTermOccurrence) {
@@ -41,6 +43,34 @@ export function generateTermDocIndex(
 
   return result;
 }
+
+export function generateTermDocCountIndex(
+  docAnalysis: DocAnalysis,
+): TermDocCountOccurrences {
+  // map of term to doc and count
+  const result = new Map<bigint, Array<[number, number]>>();
+  for (const [docId, termPositions] of docAnalysis.docTermOccurrence) {
+    const termCounts = new Map<Term, number>();
+    for (const [term, _position] of termPositions) {
+      const entry = termCounts.get(term) || 0;
+      termCounts.set(term, entry+1);
+    }
+
+    for (const [term, count] of termCounts) {
+      let entry = result.get(term);
+      if (!entry) {
+        entry = [];
+        result.set(term, entry);
+      }
+      entry.push([docId, count]);
+    }
+  }
+
+  console.log("Finished generate term doc occurrences");
+
+  return result;
+}
+
 
 // Paged index writer.
 // Stateful, single-threaded, and expects monotonic write-only access.
@@ -108,7 +138,7 @@ export class PagedIndexWriter {
     this.currentOffsetInPage = 0;
   }
 
-  async write(termDocOccurrences: TermDocOccurrences) {
+  async write(termDocOccurrences: TermDocPositionOccurrences) {
     console.log("Write term occurrences for", this.indexTypeName, "...");
     const terms = BigUint64Array.from(termDocOccurrences.keys());
     terms.sort();
