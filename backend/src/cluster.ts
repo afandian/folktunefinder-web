@@ -41,19 +41,25 @@ export class CorpusClusters {
   maxId: number;
 
   // Mapping of doc ID to the primary for its group.
-  entries : Map<DocId, DocId>;
+  // The range of values is dense, but if an ID is unused, a default of
+  // 0 records its absence.
+  entries: Uint32Array;
 
   constructor(
      maxId: DocId) {
        this.maxId= maxId;
        // Mapping of DocId to its group.
-       // Group defined as the docId of the lowest in its group.
-
-       // TODO followup
-       this.entries = new  Map<DocId, DocId>();
+       // Group primary id is the docId of the lowest in its group.
+       this.entries = new Uint32Array(maxId);
      }
 
-  /// A and B are in the same group.
+     // Initialize a document in the cluster.
+     // Mark that it exists.
+     init(docId: DocId) {
+       this.entries[docId] = docId;
+     }
+
+    /// A and B are in the same group.
     add (a: DocId, b: DocId) {
       if (a === b) {
         return;
@@ -62,23 +68,23 @@ export class CorpusClusters {
       const lower = Math.min(a, b);
       const higher = Math.max(a, b);
 
-      const existingLower = this.entries.get(lower);
-      const existingHigher = this.entries.get(higher);
+      const existingLower = this.entries[lower];
+      const existingHigher = this.entries[higher];
 
       // Neither doc has been seen before: start a new group.
-      if (existingLower === undefined && existingHigher === undefined) {
-        this.entries.set(lower, lower);
-        this.entries.set(higher, lower);
+      if (existingLower === 0 && existingHigher === 0) {
+        this.entries[lower] = lower;
+        this.entries[higher] = lower;
         return;
       }
 
       // Only "higher" already belongs to a group.
-      if (existingLower === undefined) {
+      if (existingLower === 0) {
         const higherRep = existingHigher as DocId;
         if (higherRep < lower) {
           // The existing group's representative is already smaller than
           // `lower`, so just attach `lower` to it.
-          this.entries.set(lower, higherRep);
+          this.entries[lower] = higherRep;
         } else {
           // `lower` is smaller than the group's current representative, so
           // it becomes the new representative for the whole group.
@@ -88,10 +94,10 @@ export class CorpusClusters {
       }
 
       // Only "lower" already belongs to a group.
-      if (existingHigher === undefined) {
+      if (existingHigher === 0) {
         // The representative of lower's group is always <= lower <= higher,
         // so it remains the representative after attaching `higher`.
-        this.entries.set(higher, existingLower);
+        this.entries[higher] = existingLower;
         return;
       }
 
@@ -106,13 +112,15 @@ export class CorpusClusters {
       this.mergeGroups(oldRep, newRep);
     }
 
-    private mergeGroups(oldDocId: DocId, newdocId: DocId) {
-      for (const [doc, rep] of this.entries) {
+    private mergeGroups(oldDocId: DocId, newDocId: DocId) {
+      for (let doc = 0; doc<= this.maxId; doc++) {
+        const rep = this.entries[doc];
+
         if (rep === oldDocId) {
-          this.entries.set(doc, newdocId);
+          this.entries[doc] = newDocId;
         }
       }
-      this.entries.set(newdocId, newdocId);
+      this.entries[newDocId] = newDocId;
     }
 }
 
@@ -138,13 +146,14 @@ export function generateClusters(
 
   // For each doc ID, map to term and count.
   // We don't compare position, but count is used for weighting similarity.
-  const docTerms = new Map<DocId, Map<Term, number>>();
+  const docTerms = new Array<Map<Term, number>>(maxId+1);
+
   for (const [docId, occurrences] of docAnalysis.docTermOccurrence) {
     const docMap = new Map<Term, number>();
     for (const [term, _] of occurrences) {
       docMap.set(term, (docMap.get(term) || 0) + 1);
     }
-    docTerms.set(docId, docMap);
+    docTerms[docId] = docMap;
   }
 
   const threshold = 0.75
@@ -153,21 +162,25 @@ export function generateClusters(
 
   const clusters = new CorpusClusters(maxId);
 
-  // Prepopulate counts as thye're frequently used.
-  const counts = new Uint16Array(maxId);
-  for (const [docId, aTerms] of docTerms) {
-      let count = 0;
-      for (const [_, termCount] of aTerms) {
-        count += termCount;
-      }
-      counts[docId] = count;
+  // Prepopulate counts as they're frequently used.
+  const counts = new Uint16Array(maxId+1);
+  for (let docId = 0; docId <= maxId; docId++) {
+    const aTerms = docTerms[docId];
+    if (!aTerms) {
+      continue;
+    }
+    let count = 0;
+    for (const [_, termCount] of aTerms) {
+      count += termCount;
+    }
+    counts[docId] = count;
   }
 
   for (let docAId = 0 ; docAId <= maxId; docAId++) {
     if (docAId % 1000 == 0) {
       console.log("Cluster doc id", docAId, "...")
     }
-    const aTerms = docTerms.get(docAId);
+    const aTerms = docTerms[docAId];
     if (!aTerms) {
       continue
     };
@@ -177,8 +190,13 @@ export function generateClusters(
       continue;
     }
 
+    // Mark that this docId exists the first time it's seen by putting
+    // it in its own cluster as a singleton.
+    // It might be reassigned to another cluster later on.
+    clusters.init(docAId);
+
     for (let docBId = docAId+1 ; docBId <= maxId; docBId++) {
-      const bTerms = docTerms.get(docBId);
+      const bTerms = docTerms[docBId];
       if (!bTerms) {
         continue
       };
@@ -198,6 +216,9 @@ export function generateClusters(
       if (similarity >= threshold) {
         // console.log(`Similarity between ${docAId} and ${docBId}: ${similarity}`);
         clusters.add(docAId, docBId);
+
+        // stop at the first match
+        break;
       }
     }
   }
@@ -207,17 +228,49 @@ export function generateClusters(
 
 /// Consolidates the analysis by merging clusters into a single DocAnalysis.
 /// This leaves only entries for the primary doc Ids.
+// export function consolidateAnalysis(docAnalysis: DocAnalysis, clusters: CorpusClusters) {
+//
+//   const docOccurrences = new Map<DocId, Set<[Term, Position]>>();
+//   for (let docId = 0; docId <= clusters.maxId; docId++) {
+//     const primaryDocId = clusters.entries[docId];
+//
+//     let occurrences = docOccurrences.get(primaryDocId);
+//     if (occurrences == null) {
+//       occurrences = new Set<[Term, Position]>();
+//       docOccurrences.set(primaryDocId, occurrences);
+//     }
+//
+//     for (const [term, position] of docAnalysis.docTermOccurrence.get(docId) || []) {
+//       occurrences.add([term, position]);
+//     }
+//   }
+//
+//   const consolidatedDocAnalysis = new DocAnalysis(docAnalysis.indexTypeName, new Map<DocId, Array<[Term, Position]>>())
+//   for (const [primaryDocId, occurrences] of docOccurrences) {
+//     consolidatedDocAnalysis.docTermOccurrence.set(primaryDocId, Array.from(occurrences));
+//   }
+//
+//   return consolidatedDocAnalysis;
+// }
+
+/// Consolidates the analysis by merging clusters into a single DocAnalysis.
+/// Clustered docs are folded into their group's primary doc ID.
+/// Unclustered docs are kept under their own ID.
 export function consolidateAnalysis(docAnalysis: DocAnalysis, clusters: CorpusClusters) {
 
   const docOccurrences = new Map<DocId, Set<[Term, Position]>>();
-  for (const [docId, primaryDocId] of clusters.entries) {
+  for (const [docId, termPositions] of docAnalysis.docTermOccurrence) {
+    // 0 means "not in any group", and the highest doc ID is past the end of
+    // the array (undefined). Either way the doc is its own primary.
+    const primaryDocId = clusters.entries[docId] || docId;
+
     let occurrences = docOccurrences.get(primaryDocId);
     if (occurrences == null) {
       occurrences = new Set<[Term, Position]>();
       docOccurrences.set(primaryDocId, occurrences);
     }
 
-    for (const [term, position] of docAnalysis.docTermOccurrence.get(docId) || []) {
+    for (const [term, position] of termPositions) {
       occurrences.add([term, position]);
     }
   }

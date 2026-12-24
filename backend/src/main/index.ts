@@ -32,9 +32,24 @@ async function run() {
 
   console.log("Generate clusters...")
   const clusters = generateClusters(melodyAnalysis);
-  const clusterSize = clusters.entries.size;
+
+  // Count groups.
+  // Number of clusters.
+  let numClusters = 0;
+  // Total number of docs
+  let numDocs = 0;
+  console.log("CLUSTERS", clusters.entries)
+  for (let i = 0; i <= clusters.entries.length; i++) {
+    if (clusters.entries[i] != 0) {
+      numDocs ++;
+    }
+    if (clusters.entries[i] === i) {
+      numClusters++;
+    }
+  }
   const corpusSize = melodyAnalysis.docTermOccurrence.size;
-  console.log("Cluster has ", clusterSize, " entries from ", corpusSize, "tunes, ratio of ", clusterSize / corpusSize);
+  console.log("Cluster has ", numDocs, " docs from ", corpusSize, "tunes, ratio of ", numDocs / corpusSize);
+  console.log("Cluster has ", numClusters, " clusters from ", corpusSize, "tunes, ratio of ", numClusters / corpusSize);
 
   console.log("Consolidate Analysis by clusters...")
   const consolidatedAnalysis = consolidateAnalysis(melodyAnalysis, clusters);
