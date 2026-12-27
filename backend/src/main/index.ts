@@ -19,7 +19,7 @@ function getConfig() {
 }
 
 // Temporary limit for debugging.
-const LIMIT = 10000;
+const LIMIT = 100000;
 
 async function run() {
   const config = getConfig();
@@ -45,15 +45,15 @@ async function run() {
   let numClusters = 0;
   // Total number of docs
   let numDocs = 0;
-  for (let i = 0; i <= clusters.entries.length; i++) {
-    if (clusters.entries[i] != 0) {
+  for (let i = 0; i < clusters.entries.length; i++) {
+    if (clusters.entries[i] != -1) {
       numDocs ++;
     }
     if (clusters.entries[i] === i) {
       numClusters++;
     }
   }
-  console.log("clusters.entries.length", clusters.entries.length)
+  console.log("clusters.entries.length", clusters.entries)
   const corpusSize = melodyAnalysis.docTermOccurrence.size;
   console.log("Cluster has ", numDocs, " clustered docs from ", corpusSize, "tunes, ratio of ", numDocs / corpusSize);
   console.log("Cluster has ", numClusters, " clusters from ", corpusSize, "tunes, ratio of ", numClusters / corpusSize);

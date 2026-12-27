@@ -17,7 +17,7 @@ export class PagedIndexWriterFileDriver {
     const dirPath = path.join(this.dbPath, "index", indexTypeName);
     await Deno.mkdir(dirPath, { recursive: true });
     const filePath = path.join(dirPath, `page-${pageNumber}`);
-    console.log("Write ", filePath, "...");
+    // console.log("Write ", filePath, "...");
 
     await Deno.writeFile(filePath, buffer);
   }

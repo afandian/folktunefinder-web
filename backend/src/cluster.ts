@@ -42,74 +42,67 @@ export class CorpusClusters {
 
   // Mapping of doc ID to the primary for its group.
   // The range of values is dense, but if an ID is unused, a default of
-  // 0 records its absence.
-  entries: Uint32Array;
+  // -1 is an unpopulated node
+
+  // any other value is a pointer to a parent
+  entries: Int32Array;
 
   constructor(
      maxId: DocId) {
        this.maxId= maxId;
        // Mapping of DocId to its group.
        // Group primary id is the docId of the lowest in its group.
-       this.entries = new Uint32Array(maxId);
+       this.entries = new Int32Array(maxId+1);
+       this.entries.fill(-1);
      }
 
      // Initialize a document in the cluster.
      // Mark that it exists.
      init(docId: DocId) {
-       this.entries[docId] = docId;
+       if (this.entries[docId] === -1) {
+         this.entries[docId] = docId;
+       }
      }
+
+    findPrimary(docId: DocId): DocId {
+      // If this is an un-primed
+      if (this.entries[docId] === -1) {
+        return docId;
+      }
+
+      // Find the root node.
+      let root = docId;
+      while(this.entries[root] !== root) {
+        root = this.entries[root];
+      }
+
+      // Iterate up the chain to bring them up to the root.
+      while (this.entries[docId] !== root) {
+          const next = this.entries[docId];
+          this.entries[docId] = root;
+          docId = next;
+      }
+      return root;
+    }
 
     /// A and B are in the same group.
     add (a: DocId, b: DocId) {
-      if (a === b) {
+      this.init(a);
+      this.init(b);
+      const aRoot = this.findPrimary(a);
+      const bRoot = this.findPrimary(b);
+
+      if (aRoot === bRoot) {
         return;
       }
 
-      const lower = Math.min(a, b);
-      const higher = Math.max(a, b);
-
-      const existingLower = this.entries[lower];
-      const existingHigher = this.entries[higher];
-
-      // Neither doc has been seen before: start a new group.
-      if (existingLower === 0 && existingHigher === 0) {
-        this.entries[lower] = lower;
-        this.entries[higher] = lower;
-        return;
-      }
-
-      // Only "higher" already belongs to a group.
-      if (existingLower === 0) {
-        const higherRep = existingHigher as DocId;
-        if (higherRep < lower) {
-          // The existing group's representative is already smaller than
-          // `lower`, so just attach `lower` to it.
-          this.entries[lower] = higherRep;
-        } else {
-          // `lower` is smaller than the group's current representative, so
-          // it becomes the new representative for the whole group.
-          this.mergeGroups(higherRep, lower);
-        }
-        return;
-      }
-
-      // Only "lower" already belongs to a group.
-      if (existingHigher === 0) {
-        // The representative of lower's group is always <= lower <= higher,
-        // so it remains the representative after attaching `higher`.
-        this.entries[higher] = existingLower;
-        return;
-      }
-
-      // Both already belong to (possibly different) groups.
-      if (existingLower === existingHigher) {
-        // Already in the same group.
-        return;
-      }
-
-      const newRep = Math.min(existingLower, existingHigher);
-      const oldRep = Math.max(existingLower, existingHigher);
-      this.mergeGroups(oldRep, newRep);
+      // Merge the two groups.
+      // Lower value is favoured.
+     if (aRoot < bRoot) {
+       this.entries[bRoot] = aRoot;
+     } else {
+       this.entries[aRoot] = bRoot;
+     }
     }
 
     private mergeGroups(oldDocId: DocId, newDocId: DocId) {
@@ -168,7 +161,7 @@ export function generateClusters(
 
 
   for (let docAId = 0 ; docAId <= maxId; docAId++) {
-    if (docAId % 1000 == 0) {
+    if (docAId % 10000 == 0) {
       console.log("Cluster doc id", docAId, "...")
     }
     const aTerms = docTerms[docAId];
@@ -322,9 +315,9 @@ export function generateClustersByAnalysis(docAnalysis: DocAnalysis, clusters: C
 
   const docOccurrences = new Map<DocId, Set<[Term, Position]>>();
   for (const [docId, termPositions] of docAnalysis.docTermOccurrence) {
-    // 0 means "not in any group", and the highest doc ID is past the end of
+    // -1 means "not in any group", and the highest doc ID is past the end of
     // the array (undefined). Either way the doc is its own primary.
-    const primaryDocId = clusters.entries[docId] || docId;
+    const primaryDocId = clusters.findPrimary(docId);
 
     let occurrences = docOccurrences.get(primaryDocId);
     if (occurrences == null) {
