@@ -10,7 +10,8 @@ export type Position = number;
 // List of doc and position in doc.
 export type DocOccurrenceList = Array<[DocId, Position]>;
 
-export type TermDocOccurrences = Map<Term, Array<[DocId, Position]>>;
+export type TermDocPositionOccurrences = Map<Term, Array<[DocId, Position]>>;
+export type TermDocCountOccurrences = Map<Term, Array<[DocId, number]>>;
 
 export type DocTermOccurrences = Map<DocId, Array<[Term, Position]>>;
 
