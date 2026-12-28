@@ -1,8 +1,12 @@
 # Folk Tune Finder Browser edition
 
-Experimental. Written in TypeScript. Mostly a proof-of-concept to see if FTF can run without a back-end API, using only static files. Also an exercise to learn TypeScript. No AI!  
+Experimental. Written in TypeScript. Mostly a proof-of-concept to see if FTF can run without a back-end API, using only static files. Also an exercise to learn TypeScript.
 
-Back-end runs in Deno to produce static database files.
+Back-end runs in Node.js to produce static database files. Node runs the TypeScript sources directly (type stripping), so there is no build step. Needs Node 24.12 or later.
+
+The only dependencies are dev tools: `esbuild` to bundle the front-end and `@types/node` for the editor. Install them once with `npm install`.
+
+Run the commands below from the repository root.
 
 Front-end runs in the browser, consuming the static database files over HTTP. Shares some code with back-end.
 
@@ -15,7 +19,7 @@ Load from Folk Tune Finder digest dump
 Take a database dump from the Clojure folktunefinder. Import into the database.
 
 ```
-deno --allow-read  --allow-write src/main/loadFromDigests.ts --dbPath=/home/joe/sc/ftfdb --digestPath=../db/digests2
+node backend/src/main/loadFromDigests.ts --dbPath=/home/joe/sc/ftfdb --digestPath=../db/digests2
 ```
 
 Tidy tune database files
@@ -23,7 +27,7 @@ Tidy tune database files
 Put TuneDoc files in deterministic places. `loadFromDigests` will already do this, but running this ensures nothing gets confused.
 
 ```
-deno --allow-read  --allow-write src/main/tidy.ts --dbPath=/home/joe/sc/ftfdb
+node backend/src/main/tidy.ts --dbPath=/home/joe/sc/ftfdb
 ```
 
 Build indexes
@@ -31,33 +35,43 @@ Build indexes
 Read and analyze all TuneDocs and produce index files.
 
 ```
-deno  --v8-flags=--max-old-space-size=8000 --allow-read  --allow-write backend/src/main/index.ts --dbPath=/home/joe/sc/ftfdb
+node --max-old-space-size=8000 backend/src/main/index.ts --dbPath=/home/joe/sc/ftfdb
 ```
 
 Search at command line
 
 title
 ```
-deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --titleSearch="butterfly"
+node backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --titleSearch="butterfly"
 ```
 
 melody
 ```
-deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,60,67,60,60,62,63,63,62,63,65"
+node backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,60,67,60,60,62,63,63,62,63,65"
 ```
 
 ```
-deno --allow-read  --allow-write backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,63,60,62,67,60,63,60,62,60,58"
+node backend/src/main/search.ts --dbPath=/home/joe/sc/ftfdb --melodySearch="67,60,63,60,62,67,60,63,60,62,60,58"
 ```
 
+
+Run tests
+
+```
+npm test
+```
 
 Build frontend
 ```
-cd frontend-deno
+cd frontend
 ./build.sh
 ```
 
-This will build the front-end and then copy it to the db directory.
+This will build the front-end and then copy it to the db directory. The bundle step on its own is:
+
+```
+npx esbuild --bundle --format=esm src/main.ts > /home/joe/sc/ftfdb/ftf.js
+```
 
 To browse:
 
@@ -93,3 +107,8 @@ Manifest file is called `manifest`. It is a mapping of 64-bit term to index page
 Index pages are called `page-<NUMBER>` and contain entries of tune doc occurrences as u32s. It is indexed into by the manifest.
 
 The manifest is sorted by term.
+
+
+## Use of AI
+
+I originally wanted to do this without using any LLM coding tools. In the interests of getting the project done I have used Claude Fable for autocomplete and the rewrite from Deno to Node.js.

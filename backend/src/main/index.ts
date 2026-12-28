@@ -1,6 +1,7 @@
 import { getDocsPath } from "../fileTuneDocDb.ts";
-import { parseArgs } from "jsr:@std/cli/parse-args";
-import { extractTextTerms, generateTextIndex } from "../textAnalysis.ts";
+import { parseArgs } from "node:util";
+import { extractTextTerms } from "../textAnalysis.ts";
+import { generateTextIndex } from "./textIndex.ts";
 import { generateTermDocCountIndex, generateTermDocPositionIndex, PagedIndexWriter } from "../index.ts";
 import {
   generateMelodyIncipitDocTermOccurrences,
@@ -10,16 +11,18 @@ import v8 from "node:v8";
 import { PagedIndexWriterFileDriver } from "../diskStorageDriver.ts";
   import { generateClustersByAnalysis, generateClustersByIndex } from "../cluster.ts";
 function getConfig() {
-  const args = parseArgs(Deno.args);
+  const { values: args } = parseArgs({
+    options: { dbPath: { type: "string" } },
+  });
   if (!args.dbPath) {
     console.error("Supply --dbPath arg");
-    Deno.exit(2);
+    process.exit(2);
   }
-  return args;
+  return { dbPath: args.dbPath };
 }
 
 // Temporary limit for debugging.
-const LIMIT = 100000;
+const LIMIT = 10000;
 
 async function run() {
   const config = getConfig();

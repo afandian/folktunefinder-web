@@ -1,15 +1,16 @@
 import {
-  Address,
+  type Address,
   BYTES_PER_DOC_OCCURRENCE,
-  DocAnalysis,
-  DocId,
-  DocOccurrenceList,
-  PagedIndexReaderDriver,
-  Term,
-  TermDocCountOccurrences,
-  TermDocPositionOccurrences,
+  type DocAnalysis,
+  type DocId,
+  type DocOccurrenceList,
+  type PagedIndexReaderDriver,
+  type Term,
+  type TermDocCountOccurrences,
+  type TermDocPositionOccurrences,
 } from "./types.ts";
-import { PagedIndexWriterFileDriver } from "./diskStorageDriver.ts";
+// Type-only: this module is also bundled for the browser, which must not load node:fs.
+import type { PagedIndexWriterFileDriver } from "./diskStorageDriver.ts";
 
 /** Read and write indexes.
  *
@@ -77,12 +78,18 @@ export function generateTermDocCountIndex(
 // Expects terms to be added monotonically.
 // Represents a mapping of bigint terms to Document Occurrences.
 export class PagedIndexWriter {
+  private driver: PagedIndexWriterFileDriver;
+  public indexTypeName: string;
+
   constructor(
     // Size of a page in bytes.
     pageSizeByes: number,
-    private driver: PagedIndexWriterFileDriver,
-    public indexTypeName: string,
+    driver: PagedIndexWriterFileDriver,
+    indexTypeName: string,
   ) {
+    this.driver = driver;
+    this.indexTypeName = indexTypeName;
+
     if (pageSizeByes % BYTES_PER_DOC_OCCURRENCE != 0) {
       throw "Page size must be a multiple of BYTES_PER_DOC_OCCURRENCE";
     }
@@ -238,12 +245,18 @@ export class PagedIndexWriter {
 // Expects terms to be added monotonically.
 // Represents a mapping of bigint terms to Document Occurrences.
 export class PagedIndexReader {
+  private driver: PagedIndexReaderDriver;
+  public indexTypeName: string;
+
   constructor(
     // Size of a page in bytes.
     pageSizeBytes: number,
-    private driver: PagedIndexReaderDriver,
-    public indexTypeName: string,
+    driver: PagedIndexReaderDriver,
+    indexTypeName: string,
   ) {
+    this.driver = driver;
+    this.indexTypeName = indexTypeName;
+
     if (pageSizeBytes % BYTES_PER_DOC_OCCURRENCE != 0) {
       throw "Page size must be a multiple of BYTES_PER_DOC_OCCURRENCE";
     }

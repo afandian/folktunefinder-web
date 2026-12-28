@@ -1,15 +1,18 @@
 // Driver for file access over HTTP
 
-import { PagedIndexReaderDriver } from "./types.ts";
+import type { PagedIndexReaderDriver } from "./types.ts";
 
 // Driver for storage and retrieval from web server.
 
 export class PagedIndexReaderHttpDriver implements PagedIndexReaderDriver {
   public totalRequests: number = 0;
   public totalBytes: number = 0;
+  private baseUrl: string;
+
   constructor(
-    private baseUrl: string,
+    baseUrl: string,
   ) {
+    this.baseUrl = baseUrl;
   }
 
   getRequests() {

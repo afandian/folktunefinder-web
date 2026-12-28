@@ -1,6 +1,7 @@
-import * as path from "jsr:@std/path";
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
 
-import { TuneDoc } from "../../shared/src/index.ts";
+import { docPathParts, TuneDoc } from "../../shared/src/index.ts";
 
 export function getDocsPath(dbPath: string) {
   return path.join(dbPath, "docs");
@@ -8,33 +9,19 @@ export function getDocsPath(dbPath: string) {
 
 /// Produce predictable path for the doc ID.
 export function pathForId(docsPath: string, docId: string) {
-  // Chunks in path.
-  const chunkSize = 2;
-
-  const expectedPathParts = Array<string>();
-
-  let i = 0;
-  for (i = 0; i < docId.length; i += chunkSize) {
-    expectedPathParts.push(docId.substring(i, i + chunkSize));
-  }
-
-  expectedPathParts.push(docId + ".json");
-
-  const expectedPath = path.join(docsPath, ...expectedPathParts);
-
-  return expectedPath;
+  return path.join(docsPath, ...docPathParts(docId));
 }
 
 // Tidy up the Tune Document directory structure into a predictable shape.
 // This is important when there's a database of 200,000 files.
 export async function tidyDocCollection(docsPath: string) {
   async function scan(currPath: string) {
-    for await (const dirEntry of Deno.readDir(currPath)) {
+    for await (const dirEntry of await fs.opendir(currPath)) {
       const fullPath = path.join(currPath, dirEntry.name);
 
-      if (dirEntry.isDirectory) {
+      if (dirEntry.isDirectory()) {
         await scan(fullPath);
-      } else if (dirEntry.isFile) {
+      } else if (dirEntry.isFile()) {
         const docIdRe = dirEntry.name.match(/(\d+).json/);
         if (docIdRe == null || docIdRe.length != 2) {
           console.error(
@@ -54,7 +41,7 @@ export async function tidyDocCollection(docsPath: string) {
         }
         if (expectedPath != fullPath) {
           console.log("Move", fullPath, "to", expectedPath);
-          Deno.rename(fullPath, expectedPath);
+          fs.rename(fullPath, expectedPath);
         }
       }
     }
@@ -69,13 +56,13 @@ export async function* iterateDocCollection(
   async function* scan(
     basePath: string,
   ): AsyncGenerator<[string, TuneDoc], void, void> {
-    for await (const dirEntry of Deno.readDir(basePath)) {
+    for await (const dirEntry of await fs.opendir(basePath)) {
       const fullPath = path.join(basePath, dirEntry.name);
-      if (dirEntry.isDirectory) {
+      if (dirEntry.isDirectory()) {
         yield* scan(fullPath);
-      } else if (dirEntry.isFile) {
+      } else if (dirEntry.isFile()) {
         try {
-          const json = await Deno.readTextFile(fullPath);
+          const json = await fs.readFile(fullPath, "utf8");
           const parsed = JSON.parse(json);
 
           const tuneDbObject: TuneDoc = TuneDoc.fromJsonObject(parsed);
@@ -92,5 +79,5 @@ export async function* iterateDocCollection(
 }
 
 export async function saveDoc(docsPath: string, tuneDoc: TuneDoc) {
-  await Deno.writeTextFile(docsPath, JSON.stringify(tuneDoc.toJsonObject()));
+  await fs.writeFile(docsPath, JSON.stringify(tuneDoc.toJsonObject()));
 }

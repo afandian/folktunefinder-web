@@ -1,13 +1,11 @@
 [
   {
     "adapter": "JavaScript",
-    "label": "Deno",
+    "label": "Node",
     "request": "launch",
     "type": "pwa-node",
     "cwd": "$ZED_WORKTREE_ROOT",
     "program": "$ZED_FILE",
-    "runtimeExecutable": "deno",
-    "runtimeArgs": ["run", "--allow-all", "--inspect-wait"],
-    "attachSimplePort": 9229,
+    "runtimeExecutable": "node",
   },
 ]

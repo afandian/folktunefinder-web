@@ -4,16 +4,18 @@ import {
   saveDoc,
   tidyDocCollection,
 } from "../fileTuneDocDb.ts";
-import { parseArgs } from "jsr:@std/cli/parse-args";
+import { parseArgs } from "node:util";
 
 function getConfig() {
-  const args = parseArgs(Deno.args);
+  const { values: args } = parseArgs({
+    options: { dbPath: { type: "string" } },
+  });
   if (!args.dbPath) {
     console.error("Supply --dbPath arg");
-    Deno.exit(2);
+    process.exit(2);
   }
 
-  return args;
+  return { dbPath: args.dbPath };
 }
 
 async function run() {
