@@ -1,12 +1,16 @@
-import * as path from "jsr:@std/path";
-import { PagedIndexReaderDriver } from "./types.ts";
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+import type { PagedIndexReaderDriver } from "./types.ts";
 
 // Driver for storage and retrieval from local storage.
 
 export class PagedIndexWriterFileDriver {
+  private dbPath: string;
+
   constructor(
-    private dbPath: string,
+    dbPath: string,
   ) {
+    this.dbPath = dbPath;
   }
 
   async writePage(
@@ -15,29 +19,32 @@ export class PagedIndexWriterFileDriver {
     buffer: Uint8Array,
   ) {
     const dirPath = path.join(this.dbPath, "index", indexTypeName);
-    await Deno.mkdir(dirPath, { recursive: true });
+    await fs.mkdir(dirPath, { recursive: true });
     const filePath = path.join(dirPath, `page-${pageNumber}`);
     // console.log("Write ", filePath, "...");
 
-    await Deno.writeFile(filePath, buffer);
+    await fs.writeFile(filePath, buffer);
   }
 
   async writePageTable(indexTypeName: string, buffer: Uint8Array) {
     const dirPath = path.join(this.dbPath, "index", indexTypeName);
-    await Deno.mkdir(dirPath, { recursive: true });
+    await fs.mkdir(dirPath, { recursive: true });
     const filePath = path.join(dirPath, "page-table");
     console.log("Write ", filePath, "...");
 
-    await Deno.writeFile(filePath, buffer);
+    await fs.writeFile(filePath, buffer);
   }
 }
 
 export class PagedIndexReaderFileDriver implements PagedIndexReaderDriver {
   public totalRequests: number = 0;
   public totalBytes: number = 0;
+  private dbPath: string;
+
   constructor(
-    private dbPath: string,
+    dbPath: string,
   ) {
+    this.dbPath = dbPath;
   }
 
   getRequests() {
@@ -52,10 +59,10 @@ export class PagedIndexReaderFileDriver implements PagedIndexReaderDriver {
     pageNumber: number,
   ): Promise<Uint32Array> {
     const dirPath = path.join(this.dbPath, "index", indexTypeName);
-    await Deno.mkdir(dirPath, { recursive: true });
+    await fs.mkdir(dirPath, { recursive: true });
     const filePath = path.join(dirPath, `page-${pageNumber}`);
 
-    const result = await Deno.readFile(filePath);
+    const result = await fs.readFile(filePath);
     this.totalRequests += 1;
 
     this.totalBytes += result.length;
@@ -65,14 +72,15 @@ export class PagedIndexReaderFileDriver implements PagedIndexReaderDriver {
 
   async readPageTable(indexTypeName: string): Promise<BigUint64Array> {
     const dirPath = path.join(this.dbPath, "index", indexTypeName);
-    await Deno.mkdir(dirPath, { recursive: true });
+    await fs.mkdir(dirPath, { recursive: true });
     const filePath = path.join(dirPath, "page-table");
 
-    const result = await Deno.readFile(filePath);
+    const result = await fs.readFile(filePath);
 
     this.totalRequests += 1;
     this.totalBytes += result.length;
 
+    // Node docs don't say whether the buffer is shared or over-allocated.
     return new BigUint64Array(result.buffer);
   }
 }
