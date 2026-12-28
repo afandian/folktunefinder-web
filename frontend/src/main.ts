@@ -2,8 +2,7 @@ import { PagedIndexReaderHttpDriver } from "../../backend/src/httpStorageDriver.
 import { IndexSearchQuery, SearchService } from "../../backend/src/search.ts";
 import { extractTextTerms } from "../../backend/src/textAnalysis.ts";
 import { extractMelodyTerms } from "../../backend/src/melodyAnalysis.ts";
-import { TuneDoc } from "../../shared/src/index.ts";
-import { pathForId } from "../../backend/src/fileTuneDocDb.ts";
+import { docPathParts, TuneDoc } from "../../shared/src/index.ts";
 
 export async function searchMain(
   text: string | null,
@@ -74,7 +73,7 @@ export async function searchMain(
       a.textContent = "Tune " + docId.toString();
       a.setAttribute("href", "https://folktunefinder.com/tunes/" + docId);
 
-      const path = pathForId("/docs/", docId.toString());
+      const path = "/docs/" + docPathParts(docId.toString()).join("/");
       fetch(urlBase + path).then(async (result) => {
         const doc = TuneDoc.fromJsonObject(await result.json());
         const title = doc.derivedText?.titles?.join(" / ") || "Unknown";
@@ -137,8 +136,8 @@ navigated();
 
 addEventListener("popstate", navigated);
 
-function navigate(params: Map<string, string>, replace: bool) {
-  const url = new URL(location);
+function navigate(params: Map<string, string>, replace: boolean) {
+  const url = new URL(location.href);
   if (replace) {
     url.search = "";
   }
@@ -155,9 +154,9 @@ const submitButton = document.getElementById("submit");
 if (submitButton) {
   submitButton.onclick = (event) => {
     event.preventDefault();
-    const text = (<HTMLInputElement> document.getElementById("text"))
+    const text = (document.getElementById("text") as HTMLInputElement)
       ?.value;
-    const melody = (<HTMLInputElement> document.getElementById("melody"))
+    const melody = (document.getElementById("melody") as HTMLInputElement)
       ?.value;
 
     navigate(

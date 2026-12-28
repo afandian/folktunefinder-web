@@ -16,10 +16,16 @@ export type TermDocCountOccurrences = Map<Term, Array<[DocId, number]>>;
 export type DocTermOccurrences = Map<DocId, Array<[Term, Position]>>;
 
 export class DocAnalysis {
+  public indexTypeName: string;
+  public docTermOccurrence: Map<DocId, Array<[Term, Position]>>;
+
   constructor(
-    public indexTypeName: string,
-    public docTermOccurrence: Map<DocId, Array<[Term, Position]>>,
-  ) {}
+    indexTypeName: string,
+    docTermOccurrence: Map<DocId, Array<[Term, Position]>>,
+  ) {
+    this.indexTypeName = indexTypeName;
+    this.docTermOccurrence = docTermOccurrence;
+  }
 }
 
 // A position in the 32 bit address space.

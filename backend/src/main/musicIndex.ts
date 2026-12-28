@@ -1,5 +1,5 @@
 import { iterateDocCollection } from "../fileTuneDocDb.ts";
-import { DocAnalysis, DocTermOccurrences } from "../types.ts";
+import { DocAnalysis, type DocTermOccurrences } from "../types.ts";
 import { extractMelodyTerms } from "../melodyAnalysis.ts";
 
 export async function generateMelodyIndex(docsPath: string, limit: number | null): Promise<DocAnalysis> {

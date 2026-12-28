@@ -1,0 +1,24 @@
+{
+  "name": "ftf",
+  "version": "1.0.0",
+  "description": "",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "index": "node --max-old-space-size=8000 backend/src/main/index.ts",
+    "search": "node backend/src/main/search.ts",
+    "tidy": "node backend/src/main/tidy.ts",
+    "load": "node backend/src/main/loadFromDigests.ts",
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2"
+  }
+}

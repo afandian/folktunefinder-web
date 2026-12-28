@@ -1,11 +1,16 @@
 export class MusicInfo {
-  constructor(
-    public melodyPitches: Array<number>,
-    // List of [Feature type, Feature value, true or false]
-    public features: Array<[string, string, boolean]>,
-  ) {}
+  public melodyPitches: Array<number>;
+  // List of [Feature type, Feature value, true or false]
+  public features: Array<[string, string, boolean]>;
 
-  // deno-lint-ignore-file no-explicit-any
+  constructor(
+    melodyPitches: Array<number>,
+    features: Array<[string, string, boolean]>,
+  ) {
+    this.melodyPitches = melodyPitches;
+    this.features = features;
+  }
+
   public static fromJsonObject(input: any) {
     return new MusicInfo(input["melodyPitches"], input["features"]);
   }
@@ -16,12 +21,20 @@ export class MusicInfo {
 }
 
 export class TextInfo {
+  public titles: Array<string>;
+  public misc: Array<string>;
+  // Array of ABC text field type, value.
+  public textFields: Array<[string, string]>;
+
   constructor(
-    public titles: Array<string>,
-    public misc: Array<string>,
-    // Array of ABC text field type, value.
-    public textFields: Array<[string, string]>,
-  ) {}
+    titles: Array<string>,
+    misc: Array<string>,
+    textFields: Array<[string, string]>,
+  ) {
+    this.titles = titles;
+    this.misc = misc;
+    this.textFields = textFields;
+  }
   // TODO: Other found text
 
   public static fromJsonObject(input: any) {
@@ -38,12 +51,18 @@ export class TextInfo {
 }
 
 export class AnalyzedText {
+  // Stemmed normalized text from title.
+  public titleText: Array<string>;
+  // Stemmed normalised text from other places.
+  public otherText: Array<string>;
+
   constructor(
-    // Stemmed normalized text from title.
-    public titleText: Array<string>,
-    // Stemmed normalised text from other places.
-    public otherText: Array<string>,
-  ) {}
+    titleText: Array<string>,
+    otherText: Array<string>,
+  ) {
+    this.titleText = titleText;
+    this.otherText = otherText;
+  }
 
   public static fromJsonObject(input: any) {
     return new AnalyzedText(input.titleText, input.otherText);
@@ -79,14 +98,22 @@ export class AnalyzedText {
 // }
 
 export class TuneDoc {
+  // Supplied ID.
+  public id: number;
+  // List of link type (ABC, Webpage) and URL.
+  public links: Array<[string, string]>;
+  // Supplied ABC tune.
+  public abc: string;
+
   constructor(
-    // Supplied ID.
-    public id: number,
-    // List of link type (ABC, Webpage) and URL.
-    public links: Array<[string, string]>,
-    // Supplied ABC tune.
-    public abc: string,
-  ) {}
+    id: number,
+    links: Array<[string, string]>,
+    abc: string,
+  ) {
+    this.id = id;
+    this.links = links;
+    this.abc = abc;
+  }
 
   // Text info derived from the ABC tune.
   derivedText: TextInfo | null = null;
@@ -130,6 +157,23 @@ export class TuneDoc {
       "analyzedText": this.analyzedText?.toJsonObject(),
     };
   }
+}
+
+/// Path segments locating a doc, relative to the docs directory.
+/// Shared so the browser can build doc URLs without the backend's file-system code.
+export function docPathParts(docId: string): Array<string> {
+  // Chunks in path.
+  const chunkSize = 2;
+
+  const parts = Array<string>();
+
+  for (let i = 0; i < docId.length; i += chunkSize) {
+    parts.push(docId.substring(i, i + chunkSize));
+  }
+
+  parts.push(docId + ".json");
+
+  return parts;
 }
 
 function generateMelodyIntervals(melodyPitches: Array<number>) {

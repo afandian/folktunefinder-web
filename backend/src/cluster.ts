@@ -1,4 +1,4 @@
-import { DocAnalysis, DocId, TermDocPositionOccurrences, Term , Position, TermDocCountOccurrences} from "./types.ts";
+import { DocAnalysis, type DocId, type TermDocPositionOccurrences, type Term, type Position, type TermDocCountOccurrences } from "./types.ts";
 
 export type DocCluster = Map<[DocId, DocId], number>;
 

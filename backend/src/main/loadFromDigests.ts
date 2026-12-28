@@ -1,38 +1,45 @@
-import * as path from "jsr:@std/path";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as readline from "node:readline";
+import { parseArgs } from "node:util";
 
-import { parseArgs } from "jsr:@std/cli/parse-args";
-import { TextLineStream } from "jsr:@std/streams/text-line-stream";
-import { JsonParseStream } from "jsr:@std/json/parse-stream";
 import { MusicInfo, TextInfo, TuneDoc } from "../../../shared/src/index.ts";
 import { getDocsPath, pathForId, saveDoc } from "../fileTuneDocDb.ts";
 function getConfig() {
-  const args = parseArgs(Deno.args);
+  const { values: args } = parseArgs({
+    options: {
+      dbPath: { type: "string" },
+      digestPath: { type: "string" },
+    },
+  });
   if (!args.dbPath) {
     console.error("Supply --dbPath arg");
-    Deno.exit(2);
+    process.exit(2);
   }
 
   if (!args.digestPath) {
     console.error("Supply --digestPath arg");
-    Deno.exit(2);
+    process.exit(2);
   }
 
-  return args;
+  return { dbPath: args.dbPath, digestPath: args.digestPath };
 }
 
 async function run() {
   const config = getConfig();
   const docsPath = getDocsPath(config.dbPath);
 
-  const file = await Deno.open(config.digestPath);
-
-  const readable = file.readable
-    .pipeThrough(new TextDecoderStream())
-    .pipeThrough(new TextLineStream())
-    .pipeThrough(new JsonParseStream());
+  // One JSON object per line.
+  const lines = readline.createInterface({
+    input: fs.createReadStream(config.digestPath, "utf8"),
+    crlfDelay: Infinity,
+  });
 
   let count = 0;
-  for await (const data of readable) {
+  for await (const line of lines) {
+    if (!line.trim()) continue;
+    const data = JSON.parse(line);
+
     const docId: number = data.id;
     const abc: string = data.abc;
 
@@ -53,7 +60,7 @@ async function run() {
 
     const docPath = pathForId(docsPath, docId.toString());
 
-    Deno.mkdirSync(path.dirname(docPath), { recursive: true });
+    fs.mkdirSync(path.dirname(docPath), { recursive: true });
 
     saveDoc(docPath, tuneDoc);
 

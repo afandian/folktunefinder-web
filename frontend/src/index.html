@@ -1,15 +1,11 @@
 <!doctype html>
 <html>
-    <head>
-        <meta charset="utf-8" />
-        <title>Folk Tune Finder</title>
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-    </head>
-    <body>
-        HELLO
-        <script type="module">
-            import { run } from "./index.bundle.js";
-            run();
-        </script>
-    </body>
+    <script src="ftf.js" type="module"></script>
+    <form>
+        <label>Title <input id="text" /></label>
+        <label>Melody <input id="melody" /></label>
+        <input type="hidden" id="page" value="1" />
+        <button id="submit">Search</button>
+    </form>
+    <div id="result"></div>
 </html>
